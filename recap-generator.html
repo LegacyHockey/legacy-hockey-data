@@ -1225,6 +1225,115 @@ async function fetchClassLeaderboards(gameData) {
   return notes;
 }
 
+// State leaderboard notes (Loren's rule, Dec. 3, 2026), read live from the Legacy.Hockey stats pages:
+// points and goals top 10, assists top 2, goaltending (save % and GAA) top 10 with large ties skipped.
+// Out-of-state players are left out of the rankings. Skaters qualify with 2+ goals or 2+ points tonight;
+// goalies qualify by playing tonight and meeting the minutes minimum below.
+const STATS_BASE = `https://www.legacy.hockey/stats/league_instance/230869?subseason=${SUBSEASON}&tab=league_instance_player_stats`;
+const OUT_OF_STATE_STANDINGS = `https://www.legacy.hockey/standings/show/9516051?subseason=${SUBSEASON}&tab=standings`;
+const GOALIE_MIN_SHARE = 1 / 3; // a goalie needs at least a third of the minutes of the state's busiest goalie to be ranked
+const GOALIE_MAX_TIE = 2;       // skip a goalie note when more than this many goalies share the number
+async function fetchStateLeaders(gameData) {
+  const notes = [];
+  if (new Date().toISOString().slice(0, 10) < LEADER_NOTES_START) return notes;
+  try {
+    const parse = html => html ? new DOMParser().parseFromString(html, 'text/html') : null;
+    const pageId = a => ((a?.getAttribute('href') || '').match(/page\/show\/(\d+)/) || [])[1] || null;
+    const normName = n => String(n || '').toLowerCase().replace(/[^a-z\s]/g, '').replace(/\s+/g, ' ').trim();
+    const ordinals = ['', 'first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'];
+    const minutes = t => { const m = String(t || '').match(/(\d+):(\d+)/); return m ? +m[1] + (+m[2]) / 60 : 0; };
+
+    // Skaters who qualify tonight, and goalies who played
+    const tonight = [];
+    for (const side of ['away', 'home']) {
+      const team = side === 'away' ? gameData.awayNodeId : gameData.homeNodeId;
+      gameData.skaters[side].filter(s => s.g >= 2 || s.pts >= 2).forEach(s => tonight.push({ kind: 'skater', name: s.name, team }));
+      gameData.goalies[side].filter(gk => minutes(gk.min) > 0).forEach(gk => tonight.push({ kind: 'goalie', name: gk.name, team }));
+    }
+    if (!tonight.length) return notes;
+    const needGoalies = tonight.some(t => t.kind === 'goalie');
+
+    const skaterUrl = (order, page) => `${STATS_BASE}&stat_module=ice_hockey_skater&order_by=${order}&dir=desc&page=${page}`;
+    const goalieUrl = page => `${STATS_BASE}&stat_module=ice_hockey_goalie&order_by=hkgspct&dir=desc&page=${page}`;
+    const readRows = doc => doc ? [...doc.querySelectorAll('table.statTable tbody tr')].map(r => r.cells) : [];
+
+    // Out-of-state team pages
+    const [oosHtml, ...skaterPages] = await Promise.all([
+      fetchViaProxy(OUT_OF_STATE_STANDINGS),
+      ...['hkspts', 'hksgl', 'hksast'].flatMap(o => [1, 2].map(p => fetchViaProxy(skaterUrl(o, p))))
+    ]);
+    const oos = new Set([...(parse(oosHtml)?.querySelectorAll('table tbody tr td a') || [])].map(pageId).filter(Boolean));
+    if (!oosHtml) console.warn('Out-of-state team list not loaded; out-of-state players may be ranked');
+
+    // Skaters: union of the top pages for points, goals and assists
+    const skaters = new Map();
+    skaterPages.map(parse).forEach(doc => readRows(doc).forEach(c => {
+      if (c.length < 7) return;
+      const team = pageId(c[2].querySelector('a'));
+      if (team && oos.has(team)) return;
+      const name = c[1].textContent.replace(/\s+/g, ' ').trim();
+      const key = normName(name) + '|' + team;
+      skaters.set(key, { name, team, goals: +c[4].textContent || 0, assists: +c[5].textContent || 0, points: +c[6].textContent || 0 });
+    }));
+    const skaterList = [...skaters.values()];
+
+    // Goalies: all pages (the list is short), then the minutes minimum
+    let goalieList = [];
+    if (needGoalies) {
+      const first = parse(await fetchViaProxy(goalieUrl(1)));
+      const last = Math.max(1, ...[...(first?.querySelectorAll('a') || [])].map(a => +(((a.getAttribute('href') || '').match(/page=(\d+)/) || [])[1] || 0)));
+      const rest = await Promise.all(Array.from({ length: Math.min(last, 20) - 1 }, (_, i) => fetchViaProxy(goalieUrl(i + 2))));
+      [first, ...rest.map(parse)].forEach(doc => readRows(doc).forEach(c => {
+        if (c.length < 13) return;
+        const team = pageId(c[2].querySelector('a'));
+        if (team && oos.has(team)) return;
+        const svText = c[12].textContent.trim();
+        goalieList.push({ name: c[1].textContent.replace(/\s+/g, ' ').trim(), team, min: minutes(c[4].textContent),
+          gaa: parseFloat(c[11].textContent) || 0, svPct: parseFloat(svText) || 0, svText });
+      }));
+      const maxMin = Math.max(0, ...goalieList.map(g => g.min));
+      goalieList = goalieList.filter(g => g.min >= maxMin * GOALIE_MIN_SHARE && g.min > 0);
+    }
+
+    // Competition ranking: 1 + number of players with a better number
+    const rankOf = (list, stat, value, lowerIsBetter) => 1 + list.filter(p => lowerIsBetter ? p[stat] < value : p[stat] > value).length;
+    const tieCount = (list, stat, value) => list.filter(p => p[stat] === value).length;
+    const phrase = (rank, tied, what) => rank === 1
+      ? (tied ? `is tied for the state lead in ${what}` : `leads the state in ${what}`)
+      : `${tied ? 'is tied for' : 'ranks'} ${ordinals[rank]} in the state in ${what}`;
+    const find = (list, t) => {
+      const n = normName(t.name);
+      return list.find(p => normName(p.name) === n && (!t.team || !p.team || p.team === t.team));
+    };
+
+    for (const t of tonight) {
+      if (t.kind === 'skater') {
+        const p = find(skaterList, t);
+        if (!p) continue;
+        const parts = [];
+        for (const [stat, limit] of [['points', 10], ['goals', 10], ['assists', 2]]) {
+          const rank = rankOf(skaterList, stat, p[stat]);
+          if (rank > limit || p[stat] === 0) continue;
+          parts.push(`${phrase(rank, tieCount(skaterList, stat, p[stat]) > 1, stat)} with ${p[stat]}`);
+        }
+        if (parts.length) notes.push(`${p.name} ${parts.join(' and ')} this season (Minnesota players only, including tonight)`);
+      } else {
+        const p = find(goalieList, t);
+        if (!p) continue;
+        const parts = [];
+        for (const [stat, what, low, shown] of [['svPct', 'save percentage', false, p.svText], ['gaa', 'goals-against average', true, p.gaa.toFixed(2)]]) {
+          const rank = rankOf(goalieList, stat, p[stat], low);
+          const ties = tieCount(goalieList, stat, p[stat]);
+          if (rank > 10 || ties > GOALIE_MAX_TIE) continue;
+          parts.push(`${phrase(rank, ties > 1, what)} (${shown})`);
+        }
+        if (parts.length) notes.push(`${p.name} ${parts.join(' and ')} this season among Minnesota goalies with at least ${Math.round(Math.max(...goalieList.map(g => g.min)) * GOALIE_MIN_SHARE)} minutes, including tonight`);
+      }
+    }
+  } catch (e) { console.warn('fetchStateLeaders failed:', e.message); }
+  return notes;
+}
+
 // Parse single-game leaders from GitHub JS file
 async function fetchLeaderboardContext(gameData) {
   const notes = [];
@@ -1466,6 +1575,13 @@ function formatGameData(g, enrichment) {
     enrichment.leaderboardNotes.forEach(note => L.push(`  - ${note}`));
   }
 
+  // Enrichment: state scoring and goaltending leaderboards
+  if (enrichment?.stateLeaderNotes?.length) {
+    L.push('');
+    L.push('STATE LEADERBOARD NOTES (use in the middle of the recap, not the first paragraph; one short sentence per player, e.g. "Mason\'s 12 points rank third in the state." Skip any note that adds little):');
+    enrichment.stateLeaderNotes.forEach(note => L.push(`  - ${note}`));
+  }
+
   // Enrichment: class/position season leaderboards
   if (enrichment?.classLeaderNotes?.length) {
     L.push('');
@@ -1559,15 +1675,16 @@ async function generateRecap() {
     // Fetch enrichment data in parallel
     setLoading(true, 'Fetching records, rankings & leaderboard data...');
     const teamNames = [gd.awayTeam, gd.homeTeam];
-    const [records, rankings, leaderboardNotes, nicknames, sectionSeeds, classLeaderNotes] = await Promise.all([
+    const [records, rankings, leaderboardNotes, nicknames, sectionSeeds, classLeaderNotes, stateLeaderNotes] = await Promise.all([
       fetchTeamRecords(gd),
       fetchStateRankings(teamNames),
       fetchLeaderboardContext(gd),
       fetchTeamNicknames(gd),
       fetchSectionSeeds(gd.location, teamNames),
-      fetchClassLeaderboards(gd)
+      fetchClassLeaderboards(gd),
+      fetchStateLeaders(gd)
     ]);
-    const enrichment = { records, rankings, leaderboardNotes, nicknames, sectionSeeds, classLeaderNotes };
+    const enrichment = { records, rankings, leaderboardNotes, nicknames, sectionSeeds, classLeaderNotes, stateLeaderNotes };
 
     const text = formatGameData(gd, enrichment);
     lastData = text;
