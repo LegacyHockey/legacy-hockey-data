@@ -350,7 +350,7 @@
 const SUBSEASON = "963021";        // 2026-27 Regular Season (the ?subseason= value on any game/schedule URL)
 const SEASON = "2026-27";          // reads stats-<SEASON>.json; class leaders are skipped until that file exists
 const SEASON_START = "2026-07-01";
-const LEADER_NOTES_START = "2026-12-15"; // no class/defenseman leader notes or single-game leaderboard notes before this date (too early in the season)
+const LEADER_NOTES_START = "2026-12-03"; // leader notes start Dec. 3 (Loren moved this up from Dec. 15)
 const RANKINGS_ARE_PRESEASON = false; // set to false once the first in-season rankings are posted // single-game leaderboard is ignored if it was last updated before this date
 const KEY_STORE = "lh_recap_api_key";
 
@@ -393,7 +393,7 @@ RULES:
 - If a goalie faced 30+ shots, mention it.
 - If a team scored 3+ goals in a single period, flag it as a dominant period.
 - Overtime winners: generally name the overtime goal scorer and the time in the first paragraph, usually as the player the opening sentence leads with (e.g. "Graham Schumacher scored 3:33 into overtime as Park of Cottage Grove upset Stillwater 6-5..."). This is a strong default, not an absolute.
-- For overtime: use "overtime" for one OT period, "double overtime" for two OT periods, "triple overtime" for three, etc. The game data will specify how many OT periods were played.
+- For overtime: regular-season games have at most one eight-minute overtime and can end in a tie; never write "double overtime" or "two overtimes" for a regular-season game. Playoff games can have multiple overtimes: use "double overtime" for two OT periods, "triple overtime" for three, etc. The game data will specify how many OT periods were played.
 - Always use the exact venue name provided in the game data. Never substitute a different or more familiar arena name.
 - Do not invent context, records, historical comparisons, or superlatives not present in the data.
 - When listing shots on goal, ALWAYS name the team with MORE shots first. The team with more shots "outshot" the other. Example: if Team A had 29 shots and Team B had 38 shots, write "Team B outshot Team A 38-29." Never list the lower number first.
@@ -1366,6 +1366,13 @@ function formatGameData(g, enrichment) {
   }
   L.push(`VENUE (use this exact name in the story, do not add city): ${venueForStory}`);
   L.push(`DATELINE CITY (use for ALL-CAPS dateline at very start of recap): ${arenaFull}`);
+  // Regular-season games allow only one overtime (playoffs can have more). A regular-season
+  // boxscore with 2+ OT periods is a data error: write it as one overtime and flag it.
+  const isPlayoff = /playoff|section|state .*tournament/i.test(tournamentContext);
+  if (g.otPeriods > 1 && !isPlayoff) {
+    showError(`Boxscore shows ${g.otPeriods} overtime periods, but regular-season games allow only one. The draft is written as one overtime; flag this boxscore to be fixed.`);
+    g.otPeriods = 1; g.otLabel = 'overtime';
+  }
   const otNote = g.otLabel ? ` — decided in ${g.otLabel}` : '';
   L.push(`FINAL: ${g.awayTeam} ${g.awayScore} - ${g.homeScore} ${g.homeTeam} (${g.status}${otNote})`);
   if (g.otLabel) L.push(`OVERTIME PERIODS PLAYED: ${g.otPeriods} (${g.otLabel})`);
