@@ -1,0 +1,48 @@
+{
+  "game": 45925892,
+  "date": "2026-12-04",
+  "matchup": "St. Louis Park at Northfield",
+  "source": "MNHockey.TV highlights package 3bcceebe-9549-406e-9d9b-f6ca6c82435c",
+  "goals": [
+    {
+      "period": "1st",
+      "time": "14:15",
+      "team": "Northfield",
+      "scorer": "Darren Steward",
+      "label": "1st 14:15 — Darren Steward (Northfield)",
+      "clip": "be276ebc-f64c-4fe1-ae15-efe2cfad6fd2"
+    },
+    {
+      "period": "2nd",
+      "time": "16:59",
+      "team": "Northfield",
+      "scorer": "Walker Sorem",
+      "label": "2nd 16:59 — Walker Sorem (Northfield)",
+      "clip": "afb77aae-5543-471c-bc63-36ebf488c3f2"
+    },
+    {
+      "period": "3rd",
+      "time": "13:06",
+      "team": "St. Louis Park",
+      "scorer": "Finn Rider",
+      "label": "3rd 13:06 — Finn Rider (St. Louis Park)",
+      "clip": "b122171e-768c-4a6f-909e-864dacb1caea"
+    },
+    {
+      "period": "3rd",
+      "time": "16:59",
+      "team": "St. Louis Park",
+      "scorer": "Hudson Bohl",
+      "label": "3rd 16:59 — Hudson Bohl (St. Louis Park)",
+      "clip": "05a4f470-6239-4950-90d3-6c1b811172bc"
+    },
+    {
+      "period": "OT",
+      "time": "0:35",
+      "team": "Northfield",
+      "scorer": "Jacob Peters",
+      "label": "OT 0:35 — Jacob Peters (Northfield) — OT winner",
+      "clip": "3caa7707-ce1a-4505-a83f-c25a7c0b6c4c"
+    }
+  ]
+}

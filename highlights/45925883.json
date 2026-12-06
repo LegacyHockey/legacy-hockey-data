@@ -1,0 +1,112 @@
+{
+  "game": 45925883,
+  "date": "2026-12-04",
+  "matchup": "Cretin-Derham Hall at Hermantown",
+  "source": "MNHockey.TV highlights package 9c711393-5e92-4d2c-8755-7acf42640c60",
+  "goals": [
+    {
+      "period": "1st",
+      "time": "5:46",
+      "team": "Hermantown",
+      "scorer": "Alexander Nicklin",
+      "label": "1st 5:46 — Alexander Nicklin (Hermantown)",
+      "clip": "dfeb58a4-3e86-48f8-95cc-b87d062f7302"
+    },
+    {
+      "period": "1st",
+      "time": "14:12",
+      "team": "Hermantown",
+      "scorer": "Micklain Martalock",
+      "label": "1st 14:12 — Micklain Martalock (Hermantown)",
+      "clip": "5a617319-df17-4ab0-8176-79a820506adc"
+    },
+    {
+      "period": "1st",
+      "time": "14:58",
+      "team": "Cretin-Derham Hall",
+      "scorer": "Torin Tompkins",
+      "label": "1st 14:58 — Torin Tompkins (Cretin-Derham Hall)",
+      "clip": "df534530-c1f9-41e3-bb87-987dfd2e69e3"
+    },
+    {
+      "period": "2nd",
+      "time": "2:10",
+      "team": "Hermantown",
+      "scorer": "Alexander Nicklin",
+      "label": "2nd 2:10 — Alexander Nicklin (Hermantown)",
+      "clip": "76ea1853-b74c-4ec8-a572-a24747658419"
+    },
+    {
+      "period": "2nd",
+      "time": "4:08",
+      "team": "Hermantown",
+      "scorer": "Paxson Madill",
+      "label": "2nd 4:08 — Paxson Madill (Hermantown)",
+      "clip": "2c6bd402-1890-4554-a1c4-67816f220b91"
+    },
+    {
+      "period": "2nd",
+      "time": "9:18",
+      "team": "Cretin-Derham Hall",
+      "scorer": "Vinny Millard",
+      "label": "2nd 9:18 — Vinny Millard (Cretin-Derham Hall)",
+      "clip": "ef37ce42-c581-41b8-b4e3-78dfde136eb8"
+    },
+    {
+      "period": "3rd",
+      "time": "1:51",
+      "team": "Cretin-Derham Hall",
+      "scorer": "Grady Odlaug",
+      "label": "3rd 1:51 — Grady Odlaug (Cretin-Derham Hall)",
+      "clip": "eabe6ae5-5697-4c2d-93b5-61f2385de9de"
+    },
+    {
+      "period": "3rd",
+      "time": "3:16",
+      "team": "Hermantown",
+      "scorer": "Paxson Madill",
+      "label": "3rd 3:16 — Paxson Madill (Hermantown)",
+      "clip": "97942eb8-54b1-4d85-b37f-44056063a35c"
+    },
+    {
+      "period": "3rd",
+      "time": "7:05",
+      "team": "Cretin-Derham Hall",
+      "scorer": "Vinny Millard",
+      "label": "3rd 7:05 — Vinny Millard (Cretin-Derham Hall)",
+      "clip": "c503bb57-ff38-4742-b8ce-cfc2a23a3d82"
+    },
+    {
+      "period": "3rd",
+      "time": "7:16",
+      "team": "Cretin-Derham Hall",
+      "scorer": "Soren Saumweber",
+      "label": "3rd 7:16 — Soren Saumweber (Cretin-Derham Hall)",
+      "clip": "cca85d25-4cfa-4c96-959e-802fb92697e5"
+    },
+    {
+      "period": "3rd",
+      "time": "13:21",
+      "team": "Cretin-Derham Hall",
+      "scorer": "Torin Tompkins",
+      "label": "3rd 13:21 — Torin Tompkins (Cretin-Derham Hall)",
+      "clip": "6893a2d6-666f-47b5-bb86-09cc0e2a5874"
+    },
+    {
+      "period": "3rd",
+      "time": "15:55",
+      "team": "Cretin-Derham Hall",
+      "scorer": "Torin Tompkins",
+      "label": "3rd 15:55 — Torin Tompkins (Cretin-Derham Hall)",
+      "clip": "707932f0-f082-44d3-ab35-d66e82bd8195"
+    },
+    {
+      "period": "3rd",
+      "time": "16:12",
+      "team": "Cretin-Derham Hall",
+      "scorer": "Jonny Bloedow",
+      "label": "3rd 16:12 — Jonny Bloedow (Cretin-Derham Hall)",
+      "clip": "8bce064c-387c-443b-b611-2e009e6a37ad"
+    }
+  ]
+}

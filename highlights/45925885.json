@@ -1,0 +1,40 @@
+{
+  "game": 45925885,
+  "date": "2026-12-04",
+  "matchup": "Warroad at Delano",
+  "source": "MNHockey.TV highlights package e2121bce-8dba-4402-88c0-47e775e4665b",
+  "goals": [
+    {
+      "period": "1st",
+      "time": "7:03",
+      "team": "Warroad",
+      "scorer": "Rodrick Jackson",
+      "label": "1st 7:03 — Rodrick Jackson (Warroad)",
+      "clip": "7d86a1a3-09a9-4e02-96eb-1047aee8e5b7"
+    },
+    {
+      "period": "2nd",
+      "time": "6:08",
+      "team": "Delano",
+      "scorer": "Grant Bruett",
+      "label": "2nd 6:08 — Grant Bruett (Delano)",
+      "clip": "6a7c2d50-f968-446d-8747-b1784e9fbdca"
+    },
+    {
+      "period": "2nd",
+      "time": "9:53",
+      "team": "Warroad",
+      "scorer": "Rodrick Jackson",
+      "label": "2nd 9:53 — Rodrick Jackson (Warroad)",
+      "clip": "445269a6-f39d-4654-8e69-0150273d9099"
+    },
+    {
+      "period": "2nd",
+      "time": "12:10",
+      "team": "Warroad",
+      "scorer": "Gavin Andersen",
+      "label": "2nd 12:10 — Gavin Andersen (Warroad)",
+      "clip": null
+    }
+  ]
+}
