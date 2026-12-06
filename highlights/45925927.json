@@ -1,0 +1,17 @@
+{
+  "game": 45925927,
+  "date": "2026-12-05",
+  "matchup": "Rogers at Maple Grove",
+  "source": "MNHockey.TV highlights package 42fe5738-64ce-4cf2-b754-44d455e395ed",
+  "goals": [
+    { "period": "1st", "time": "6:21",  "team": "Maple Grove", "scorer": "Cole Forrest",      "label": "1st 6:21 — Cole Forrest (Maple Grove)",      "clip": "12e1b077-c060-47be-a0ce-d2427b7c2ae9" },
+    { "period": "1st", "time": "9:45",  "team": "Rogers",      "scorer": "Braeden Eull",      "label": "1st 9:45 — Braeden Eull (Rogers)",           "clip": "40d963ac-c1dd-4a30-8659-60b40443d115" },
+    { "period": "1st", "time": "10:58", "team": "Maple Grove", "scorer": "Samuel Biederwolf", "label": "1st 10:58 — Samuel Biederwolf (Maple Grove)", "clip": "48cb00b3-62c3-48d7-8653-213db1d48e15" },
+    { "period": "1st", "time": "11:38", "team": "Maple Grove", "scorer": "Jacob Hamel",       "label": "1st 11:38 — Jacob Hamel (Maple Grove)",       "clip": "2d411c1b-9287-41ca-8e5a-e0f09c69e587" },
+    { "period": "1st", "time": "12:24", "team": "Rogers",      "scorer": "Caleb Nikle",       "label": "1st 12:24 — Caleb Nikle (Rogers)",            "clip": "65fd08f9-67e5-40cf-b90a-5d59f6423e01" },
+    { "period": "2nd", "time": "4:43",  "team": "Rogers",      "scorer": "Landon Medin",      "label": "2nd 4:43 — Landon Medin (Rogers)",            "clip": "bccb4132-87b0-451b-b252-bd86d8a93daf" },
+    { "period": "2nd", "time": "4:44",  "team": "Maple Grove", "scorer": "Finn Starkey",      "label": "2nd — Finn Starkey (Maple Grove)",            "clip": "b473e4ed-b99c-411d-b23f-7c807fd1e312" },
+    { "period": "2nd", "time": "15:11", "team": "Rogers",      "scorer": "Brody Rauser",      "label": "2nd 15:11 — Brody Rauser (Rogers)",           "clip": "0e2f0791-678c-4e6a-b1a9-64431ac6c808" },
+    { "period": "OT",  "time": "1:33",  "team": "Maple Grove", "scorer": "Grady Kranz",       "label": "OT 1:33 — Grady Kranz (Maple Grove) — OT winner", "clip": "4f64dc51-5673-484d-bccf-0f70cfe9d079" }
+  ]
+}
