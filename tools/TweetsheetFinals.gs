@@ -32,6 +32,7 @@ const MONTHS_ = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 
 function doGet(e) {
   const p = (e && e.parameter) || {};
   if (p.code && p.state) return xOAuthCallback_(p);   // X sends you back here after "Authorize app"
+  if (String(p.action || '').toLowerCase() === 'connect') return xConnectPage_(p);
   return respond_(handle_(p), p);
 }
 
@@ -380,8 +381,29 @@ function b64url_(bytes) {
   return Utilities.base64EncodeWebSafe(bytes).replace(/=+$/, '');
 }
 
+/** Page with a "Continue to X" button: <web app URL>?action=connect&token=<TOKEN>. Needs the token so only you can connect. */
+function xConnectPage_(p) {
+  let body;
+  try {
+    checkToken_(p.token);
+    const url = makeXAuthUrl_();
+    body = '<p>Make sure you are signed in to X as <b>@Legacy_Hockey</b>, then:</p>' +
+      '<p><a target="_top" href="' + url.replace(/"/g, '&quot;') + '" style="display:inline-block;background:#000;color:#fff;' +
+      'padding:12px 22px;border-radius:24px;text-decoration:none;font-weight:600">Continue to X</a></p>';
+  } catch (err) {
+    body = '<p>Cannot connect: ' + String(err.message).replace(/[<>&]/g, '') + '</p>';
+  }
+  return HtmlService.createHtmlOutput('<div style="font:18px system-ui;margin:40px">' + body + '</div>')
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT);
+}
+
 /** Run once from the editor: logs the link to open (signed in to X as @Legacy_Hockey) to connect the account. */
 function getXAuthLink() {
+  Logger.log('Callback URL to put in the X app settings:\n' + webAppUrl_());
+  Logger.log('Open this link to connect X:\n' + makeXAuthUrl_());
+}
+
+function makeXAuthUrl_() {
   const props = PropertiesService.getScriptProperties();
   const clientId = props.getProperty('X_CLIENT_ID');
   if (!clientId || !props.getProperty('X_CLIENT_SECRET')) throw new Error('Add X_CLIENT_ID and X_CLIENT_SECRET to Script properties first');
@@ -393,8 +415,7 @@ function getXAuthLink() {
     'response_type=code', 'client_id=' + encodeURIComponent(clientId),
     'redirect_uri=' + encodeURIComponent(webAppUrl_()), 'scope=' + encodeURIComponent(X_SCOPES),
     'state=' + state, 'code_challenge=' + challenge, 'code_challenge_method=S256'].join('&');
-  Logger.log('Callback URL to put in the X app settings:\n' + webAppUrl_());
-  Logger.log('Open this link to connect X:\n' + url);
+  return url;
 }
 
 function xOAuthCallback_(p) {
