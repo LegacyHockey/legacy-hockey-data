@@ -11,6 +11,22 @@
       "scorer": "Marcus Matyas",
       "clip": "ae583fdf-1470-4f4a-b461-f011d8658665",
       "label": "1st 1:05 — Marcus Matyas (Edina)"
+    },
+    {
+      "period": "1st",
+      "time": "8:47",
+      "team": "St. Michael-Albertville",
+      "scorer": "Braylen Maciej",
+      "clip": null,
+      "label": "1st 8:47 — Braylen Maciej (St. Michael-Albertville)"
+    },
+    {
+      "period": "1st",
+      "time": "13:00",
+      "team": "Edina",
+      "scorer": "Bode McConnell",
+      "clip": "https://assetcdn.reactoo.com/liveBarn/3661dff7-6e54-4b62-90bc-c07d216de35f/index.m3u8",
+      "label": "1st 13:00 — Bode McConnell (Edina)"
     }
   ]
 }
