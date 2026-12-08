@@ -16,9 +16,9 @@
       "period": "1st",
       "time": "8:47",
       "team": "St. Michael-Albertville",
-      "scorer": "Braylen Maciej",
+      "scorer": "Braylen Maciej (1st goal, no clip)",
       "clip": null,
-      "label": "1st 8:47 — Braylen Maciej (St. Michael-Albertville)"
+      "label": "1st 8:47 — Braylen Maciej (1st goal, no clip) (St. Michael-Albertville)"
     },
     {
       "period": "1st",
@@ -32,9 +32,9 @@
       "period": "1st",
       "time": "14:45",
       "team": "St. Michael-Albertville",
-      "scorer": "Braylen Maciej",
+      "scorer": "Braylen Maciej (2nd goal)",
       "clip": "https://assetcdn.reactoo.com/liveBarn/c0037453-f021-484e-9357-e3d8e0f92e4c/index.m3u8",
-      "label": "1st 14:45 — Braylen Maciej (St. Michael-Albertville)"
+      "label": "1st 14:45 — Braylen Maciej (2nd goal) (St. Michael-Albertville)"
     }
   ]
 }
