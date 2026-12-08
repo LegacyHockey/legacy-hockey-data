@@ -51,6 +51,14 @@
       "scorer": "Nash Paine",
       "label": "2nd 5:18 — Nash Paine (Edina)",
       "clip": "https://assetcdn.reactoo.com/liveBarn/7e430885-2538-4ffc-bbea-cd43905ca6d9/index.m3u8"
+    },
+    {
+      "period": "2nd",
+      "time": "7:13",
+      "team": "Edina",
+      "scorer": "Marcus Matyas",
+      "label": "2nd 7:13 — Marcus Matyas (Edina)",
+      "clip": "https://assetcdn.reactoo.com/liveBarn/567edeac-59be-47a7-8b29-8d7c6806fba9/index.m3u8"
     }
   ]
 }
