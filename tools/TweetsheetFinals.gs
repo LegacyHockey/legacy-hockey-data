@@ -7,9 +7,10 @@
  *
  * Web app actions (GET or POST): final | status | ping | postGoal | goalStatus
  *
- * postGoal: uploads a goal clip MP4 to X and posts it on the account whose keys are in
- * Script properties (X_API_KEY, X_API_SECRET, X_ACCESS_TOKEN, X_ACCESS_SECRET).
+ * postGoal: uploads a goal clip MP4 to X and posts it on the connected account (OAuth 2.0).
  * Only runs when a person clicks Approve & post in the Tweet Watcher. Never posts the same clip twice.
+ * Connecting X (once): put X_CLIENT_ID and X_CLIENT_SECRET in Script properties, run getXAuthLink(),
+ * open the link it logs, approve. The script keeps the token renewed after that.
  * Params: token (required), action, away, home, date (YYYY-MM-DD) or tab ("Feb. 26"), time (optional)
  *
  * Optional "Aliases" tab: column A = name as Legacy.Hockey shows it, column B = name on the tweetsheet.
@@ -29,7 +30,9 @@ const CONFIG = {
 const MONTHS_ = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
 
 function doGet(e) {
-  return respond_(handle_((e && e.parameter) || {}), (e && e.parameter) || {});
+  const p = (e && e.parameter) || {};
+  if (p.code && p.state) return xOAuthCallback_(p);   // X sends you back here after "Authorize app"
+  return respond_(handle_(p), p);
 }
 
 function doPost(e) {
@@ -280,10 +283,11 @@ function menuStatus() {
 }
 
 
-/* ───────────────────────── Goal videos → X (official API, OAuth 1.0a user context) ───────────────────────── */
+/* ───────────────────────── Goal videos → X (official API, OAuth 2.0 user context) ───────────────────────── */
 
 const MP4_BASE = 'https://cdn.jsdelivr.net/gh/LegacyHockey/legacy-hockey-data@main/highlights/clips/';
 const X_API = 'https://api.x.com';
+const X_SCOPES = 'tweet.read tweet.write users.read media.write offline.access';
 const CHUNK = 4 * 1024 * 1024;   // X asks for chunks of 5 MB or less
 
 function goalStatus_(p) {
@@ -293,7 +297,7 @@ function goalStatus_(p) {
     const v = props.getProperty('goal_' + c.toLowerCase());
     if (v) out[c] = v;
   });
-  return { ok: true, posted: out };
+  return { ok: true, posted: out, connected: !!props.getProperty('X_REFRESH_TOKEN') };
 }
 
 function postGoal_(p) {
@@ -301,7 +305,7 @@ function postGoal_(p) {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(clip)) throw new Error('Bad clip id');
   const text = String(p.text || '').trim();
   if (!text) throw new Error('No tweet text');
-  if (/https?:\/\//i.test(text)) throw new Error('Remove links from the text (a post with a link costs $0.20 instead of $0.015)');
+  if (/https?:\/\/|\b[a-z0-9-]+\.(com|net|org|hockey|tv|io)\b/i.test(text)) throw new Error('Remove links from the text (a post with a link costs $0.20 instead of $0.015)');
   const props = PropertiesService.getScriptProperties();
   const key = 'goal_' + clip;
 
@@ -310,6 +314,7 @@ function postGoal_(p) {
   lock.waitLock(30000);
   try {
     const already = props.getProperty(key);
+    if (already === 'pending') throw new Error('Already posting this clip');
     if (already) return { ok: true, alreadyPosted: true, tweet: already, url: 'https://x.com/i/status/' + already };
     props.setProperty(key, 'pending');
   } finally { lock.releaseLock(); }
@@ -317,8 +322,7 @@ function postGoal_(p) {
   try {
     const resp = UrlFetchApp.fetch(MP4_BASE + clip + '.mp4', { muteHttpExceptions: true });
     if (resp.getResponseCode() !== 200) throw new Error('MP4 not ready yet (HTTP ' + resp.getResponseCode() + '). Try again in a couple of minutes.');
-    const bytes = resp.getBlob().getBytes();
-    const mediaId = uploadVideo_(bytes);
+    const mediaId = uploadVideo_(resp.getBlob().getBytes());
     const tw = xRequest_('post', '/2/tweets', { json: { text: text, media: { media_ids: [mediaId] } } });
     const id = tw.data && tw.data.id;
     if (!id) throw new Error('Post failed: ' + JSON.stringify(tw).slice(0, 300));
@@ -352,41 +356,100 @@ function uploadVideo_(bytes) {
 }
 
 function xRequest_(method, path, opts) {
-  const props = PropertiesService.getScriptProperties();
-  const ck = props.getProperty('X_API_KEY'), cs = props.getProperty('X_API_SECRET');
-  const tk = props.getProperty('X_ACCESS_TOKEN'), ts = props.getProperty('X_ACCESS_SECRET');
-  if (!ck || !cs || !tk || !ts) throw new Error('X keys missing in Script properties');
-  const url = X_API + path;
   const query = (opts && opts.query) || {};
-  const qs = Object.keys(query).map(k => enc_(k) + '=' + enc_(query[k])).join('&');
-  const oauth = {
-    oauth_consumer_key: ck, oauth_nonce: Utilities.getUuid().replace(/-/g, ''),
-    oauth_signature_method: 'HMAC-SHA1', oauth_timestamp: String(Math.floor(Date.now() / 1000)),
-    oauth_token: tk, oauth_version: '1.0',
-  };
-  // JSON and multipart bodies are not part of the OAuth 1.0a signature; query parameters are
-  const all = Object.assign({}, query, oauth);
-  const paramStr = Object.keys(all).sort().map(k => enc_(k) + '=' + enc_(all[k])).join('&');
-  const base = method.toUpperCase() + '&' + enc_(url) + '&' + enc_(paramStr);
-  const sig = Utilities.base64Encode(Utilities.computeHmacSignature(
-    Utilities.MacAlgorithm.HMAC_SHA_1, base, enc_(cs) + '&' + enc_(ts)));
-  oauth.oauth_signature = sig;
-  const header = 'OAuth ' + Object.keys(oauth).sort().map(k => enc_(k) + '="' + enc_(oauth[k]) + '"').join(', ');
-  const params = { method: method, headers: { Authorization: header }, muteHttpExceptions: true };
+  const qs = Object.keys(query).map(k => encodeURIComponent(k) + '=' + encodeURIComponent(query[k])).join('&');
+  const params = { method: method, headers: { Authorization: 'Bearer ' + xAccessToken_() }, muteHttpExceptions: true };
   if (opts && opts.json) { params.contentType = 'application/json'; params.payload = JSON.stringify(opts.json); }
   else if (opts && opts.form) { params.payload = opts.form; }      // multipart
-  const r = UrlFetchApp.fetch(url + (qs ? '?' + qs : ''), params);
+  const r = UrlFetchApp.fetch(X_API + path + (qs ? '?' + qs : ''), params);
   const code = r.getResponseCode(), body = r.getContentText();
   if (code >= 300) throw new Error('X API ' + code + ' on ' + path + ': ' + body.slice(0, 300));
   try { return body ? JSON.parse(body) : {}; } catch (e) { return {}; }
 }
 
-function enc_(s) {
-  return encodeURIComponent(String(s)).replace(/[!'()*]/g, c => '%' + c.charCodeAt(0).toString(16).toUpperCase());
+/* ── OAuth 2.0 (Authorization Code + PKCE), connected once, then refreshed automatically ── */
+
+// The published web app address. X sends you back here after you click "Authorize app",
+// and it must match the Callback URL in the X app settings exactly.
+const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbyg8uj2P3P0Vd3Z2Pxp8bBZqpzoImyU8xl3T34v7aQJ4BK9qwYleaB6dRModTPQhrjS7g/exec';
+function webAppUrl_() {
+  return WEB_APP_URL;
 }
 
-/** Run once from the editor after adding the keys: checks they work without posting anything. */
-function testXKeys() {
+function b64url_(bytes) {
+  return Utilities.base64EncodeWebSafe(bytes).replace(/=+$/, '');
+}
+
+/** Run once from the editor: logs the link to open (signed in to X as @Legacy_Hockey) to connect the account. */
+function getXAuthLink() {
+  const props = PropertiesService.getScriptProperties();
+  const clientId = props.getProperty('X_CLIENT_ID');
+  if (!clientId || !props.getProperty('X_CLIENT_SECRET')) throw new Error('Add X_CLIENT_ID and X_CLIENT_SECRET to Script properties first');
+  const verifier = (Utilities.getUuid() + Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
+  const challenge = b64url_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, verifier, Utilities.Charset.US_ASCII));
+  const state = Utilities.getUuid().replace(/-/g, '');
+  props.setProperties({ X_PKCE_VERIFIER: verifier, X_OAUTH_STATE: state });
+  const url = 'https://x.com/i/oauth2/authorize?' + [
+    'response_type=code', 'client_id=' + encodeURIComponent(clientId),
+    'redirect_uri=' + encodeURIComponent(webAppUrl_()), 'scope=' + encodeURIComponent(X_SCOPES),
+    'state=' + state, 'code_challenge=' + challenge, 'code_challenge_method=S256'].join('&');
+  Logger.log('Callback URL to put in the X app settings:\n' + webAppUrl_());
+  Logger.log('Open this link to connect X:\n' + url);
+}
+
+function xOAuthCallback_(p) {
+  const props = PropertiesService.getScriptProperties();
+  let msg;
+  try {
+    if (p.state !== props.getProperty('X_OAUTH_STATE')) throw new Error('This link is out of date. Run getXAuthLink() again.');
+    const tok = xTokenRequest_({
+      grant_type: 'authorization_code', code: p.code, redirect_uri: webAppUrl_(),
+      code_verifier: props.getProperty('X_PKCE_VERIFIER'), client_id: props.getProperty('X_CLIENT_ID'),
+    });
+    props.deleteProperty('X_OAUTH_STATE'); props.deleteProperty('X_PKCE_VERIFIER');
+    const me = xRequest_('get', '/2/users/me', {});
+    msg = 'Connected: goal videos will post as @' + (me.data && me.data.username) +
+      '. Scopes: ' + (tok.scope || '') + '. You can close this tab.';
+  } catch (err) {
+    msg = 'Not connected: ' + err.message;
+  }
+  return HtmlService.createHtmlOutput('<p style="font:18px system-ui;margin:40px">' +
+    msg.replace(/[<>&]/g, '') + '</p>');
+}
+
+function xTokenRequest_(form) {
+  const props = PropertiesService.getScriptProperties();
+  const basic = Utilities.base64Encode(props.getProperty('X_CLIENT_ID') + ':' + props.getProperty('X_CLIENT_SECRET'));
+  const r = UrlFetchApp.fetch(X_API + '/2/oauth2/token', {
+    method: 'post', payload: form, headers: { Authorization: 'Basic ' + basic }, muteHttpExceptions: true,
+  });
+  const body = r.getContentText();
+  if (r.getResponseCode() >= 300) throw new Error('X token error ' + r.getResponseCode() + ': ' + body.slice(0, 300));
+  const tok = JSON.parse(body);
+  const set = { X_ACCESS_TOKEN: tok.access_token, X_TOKEN_EXPIRES: String(Date.now() + (tok.expires_in || 7200) * 1000) };
+  if (tok.refresh_token) set.X_REFRESH_TOKEN = tok.refresh_token;   // X rotates refresh tokens: always keep the newest
+  props.setProperties(set);
+  return tok;
+}
+
+function xAccessToken_() {
+  const props = PropertiesService.getScriptProperties();
+  const exp = Number(props.getProperty('X_TOKEN_EXPIRES') || 0);
+  if (props.getProperty('X_ACCESS_TOKEN') && Date.now() < exp - 120000) return props.getProperty('X_ACCESS_TOKEN');
+  const refresh = props.getProperty('X_REFRESH_TOKEN');
+  if (!refresh) throw new Error('X is not connected. Run getXAuthLink() and open the link.');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    // another request may have refreshed while we waited
+    if (Date.now() < Number(props.getProperty('X_TOKEN_EXPIRES') || 0) - 120000) return props.getProperty('X_ACCESS_TOKEN');
+    xTokenRequest_({ grant_type: 'refresh_token', refresh_token: props.getProperty('X_REFRESH_TOKEN'), client_id: props.getProperty('X_CLIENT_ID') });
+  } finally { lock.releaseLock(); }
+  return props.getProperty('X_ACCESS_TOKEN');
+}
+
+/** Run any time from the editor: checks the X connection without posting anything. */
+function testXConnection() {
   const me = xRequest_('get', '/2/users/me', {});
-  Logger.log('Keys work for @' + (me.data && me.data.username));
+  Logger.log('Connected to X as @' + (me.data && me.data.username));
 }
