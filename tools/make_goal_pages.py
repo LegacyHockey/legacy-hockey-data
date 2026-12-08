@@ -142,7 +142,7 @@ def main():
                 thumbnail(mp4_file, jpg)
             lead = f'{away} {a}, {home} {h}' if a >= h else f'{home} {h}, {away} {a}'
             title = f"GOAL: {clean_name(g.get('scorer'))} ({team}), {g.get('period', '')} {g.get('time', '')}"
-            desc = f'{lead} · 🎥 {VIDEO_CREDIT}'
+            desc = f'{lead} · 📹 {VIDEO_CREDIT}'
             with open(page, 'w') as f:
                 f.write(PAGE.format(
                     title=html.escape(title), desc=html.escape(desc), site=SITE_HANDLE,
