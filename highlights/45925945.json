@@ -27,6 +27,14 @@
       "scorer": "Bode McConnell",
       "clip": "https://assetcdn.reactoo.com/liveBarn/3661dff7-6e54-4b62-90bc-c07d216de35f/index.m3u8",
       "label": "1st 13:00 — Bode McConnell (Edina)"
+    },
+    {
+      "period": "1st",
+      "time": "14:45",
+      "team": "St. Michael-Albertville",
+      "scorer": "Braylen Maciej",
+      "clip": "https://assetcdn.reactoo.com/liveBarn/c0037453-f021-484e-9357-e3d8e0f92e4c/index.m3u8",
+      "label": "1st 14:45 — Braylen Maciej (St. Michael-Albertville)"
     }
   ]
 }
