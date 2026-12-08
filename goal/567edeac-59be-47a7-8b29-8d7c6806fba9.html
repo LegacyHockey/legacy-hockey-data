@@ -33,8 +33,14 @@ video{width:100%;background:#000;border-radius:6px}
 h1{font-size:20px;margin:12px 0 4px}p{margin:4px 0;color:#d6e2ef}a{color:#fff}
 </style>
 </head><body><main>
-<video controls playsinline preload="metadata" poster="https://legacyhockey.github.io/legacy-hockey-data/goal/567edeac-59be-47a7-8b29-8d7c6806fba9.jpg" src="https://cdn.jsdelivr.net/gh/LegacyHockey/legacy-hockey-data@main/highlights/clips/567edeac-59be-47a7-8b29-8d7c6806fba9.mp4"></video>
+<video id="v" controls playsinline autoplay muted preload="auto" poster="https://legacyhockey.github.io/legacy-hockey-data/goal/567edeac-59be-47a7-8b29-8d7c6806fba9.jpg" src="https://cdn.jsdelivr.net/gh/LegacyHockey/legacy-hockey-data@main/highlights/clips/567edeac-59be-47a7-8b29-8d7c6806fba9.mp4"></video>
 <h1>GOAL: Marcus Matyas (Edina), 2nd 7:13</h1>
 <p>Edina 5, St. Michael-Albertville 2 · 🎥 MNHockey.TV</p>
 <p><a href="https://legacy.hockey/game/show/45925945">Box score on Legacy.Hockey</a></p>
-</main></body></html>
+</main>
+<script>
+// opened from a tweet: start right away; try sound, keep muted if the browser won't allow it
+var v = document.getElementById('v'); v.muted = false;
+v.play().catch(function () { v.muted = true; v.play().catch(function () {}); });
+</script>
+</body></html>

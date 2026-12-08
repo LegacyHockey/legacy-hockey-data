@@ -8,6 +8,10 @@
 <script>
 var c = (new URLSearchParams(location.search).get('c') || '').replace(/[^0-9a-f-]/gi, '');
 var v = document.getElementById('v');
-if (c) { v.src = 'https://cdn.jsdelivr.net/gh/LegacyHockey/legacy-hockey-data@main/highlights/clips/' + c + '.mp4'; v.poster = c + '.jpg'; }
+if (c) {
+  v.src = 'https://cdn.jsdelivr.net/gh/LegacyHockey/legacy-hockey-data@main/highlights/clips/' + c + '.mp4'; v.poster = c + '.jpg';
+  // start as soon as it opens: with sound if allowed, otherwise muted (tap the speaker for sound)
+  v.play().catch(function () { v.muted = true; v.play().catch(function () {}); });
+}
 </script>
 </body></html>

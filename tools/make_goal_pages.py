@@ -49,7 +49,11 @@ PLAYER = """<!DOCTYPE html>
 <script>
 var c = (new URLSearchParams(location.search).get('c') || '').replace(/[^0-9a-f-]/gi, '');
 var v = document.getElementById('v');
-if (c) { v.src = '""" + MP4_BASE + """/' + c + '.mp4'; v.poster = c + '.jpg'; }
+if (c) {
+  v.src = '""" + MP4_BASE + """/' + c + '.mp4'; v.poster = c + '.jpg';
+  // start as soon as it opens: with sound if allowed, otherwise muted (tap the speaker for sound)
+  v.play().catch(function () { v.muted = true; v.play().catch(function () {}); });
+}
 </script>
 </body></html>
 """
@@ -89,11 +93,17 @@ video{{width:100%;background:#000;border-radius:6px}}
 h1{{font-size:20px;margin:12px 0 4px}}p{{margin:4px 0;color:#d6e2ef}}a{{color:#fff}}
 </style>
 </head><body><main>
-<video controls playsinline preload="metadata" poster="{img}" src="{mp4}"></video>
+<video id="v" controls playsinline autoplay muted preload="auto" poster="{img}" src="{mp4}"></video>
 <h1>{title}</h1>
 <p>{desc}</p>
 <p><a href="{box}">Box score on Legacy.Hockey</a></p>
-</main></body></html>
+</main>
+<script>
+// opened from a tweet: start right away; try sound, keep muted if the browser won't allow it
+var v = document.getElementById('v'); v.muted = false;
+v.play().catch(function () {{ v.muted = true; v.play().catch(function () {{}}); }});
+</script>
+</body></html>
 """
 
 
