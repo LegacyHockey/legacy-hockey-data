@@ -474,3 +474,20 @@ function testXConnection() {
   const me = xRequest_('get', '/2/users/me', {});
   Logger.log('Connected to X as @' + (me.data && me.data.username));
 }
+
+/** Run once from the editor: makes Google ask for permission to contact X (external requests). */
+function grantXAccess() {
+  const code = UrlFetchApp.fetch('https://api.x.com/2/users/me', { muteHttpExceptions: true }).getResponseCode();
+  Logger.log('Script can reach X (HTTP ' + code + ', 401 is expected here).');
+}
+
+/** Diagnostic: shows only lengths and whether there are hidden spaces, never the values. */
+function checkXClient() {
+  const p = PropertiesService.getScriptProperties();
+  ['X_CLIENT_ID', 'X_CLIENT_SECRET'].forEach(k => {
+    const v = p.getProperty(k);
+    if (v === null) { Logger.log(k + ': MISSING'); return; }
+    Logger.log(k + ': length ' + v.length + (v !== v.trim() ? ', HAS spaces/line breaks at the ends' : ', no stray spaces') + (/\s/.test(v.trim()) ? ', HAS spaces inside' : '') + (k === 'X_CLIENT_ID' ? ', starts ' + v.trim().slice(0, 6) : ''));
+  });
+  Logger.log('All properties: ' + p.getKeys().sort().join(', '));
+}
