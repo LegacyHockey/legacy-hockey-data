@@ -590,8 +590,10 @@ function parseBoxscore(html) {
     const details = item.querySelector('.play_details')?.textContent?.trim().replace(/\s+/g,' ') || '';
     const sc = item.querySelectorAll('.team_score');
     if (!clock || !team) return;
-    // Penalties contain "Minor", "Major", "Misconduct", "Game" — exclude from scoring
-    const isPenalty = /minor|major|misconduct|match|penalty shot/i.test(details);
+    // Penalties contain "Minor", "Major", "Misconduct", "Game" — exclude from scoring.
+    // "Penalty Shot (:00)" is the infraction line; "(penalty shot goal)" is a goal and must stay.
+    const isPenalty = /minor|major|misconduct|match/i.test(details) ||
+      (/penalty shot/i.test(details) && !/penalty shot goal/i.test(details));
     if (!isPenalty) {
       const scoreAway = sc[0]?.textContent?.trim();
       const scoreHome = sc[1]?.textContent?.trim();
