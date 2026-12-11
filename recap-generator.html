@@ -389,6 +389,7 @@ PERIOD SCORE ACCURACY:
 RULES:
 - Full name on first reference, last name only after that.
 - Put the player's grade before the name on first reference in the opening sentence, for every player named there, using the PLAYER GRADES list (e.g. "Sophomore Easton Lee had three goals...", "...and junior Taylor Smith made 20 saves"). Capitalize the grade when it starts the sentence after the dateline. Two players with the same grade can share it ("Seniors Will Mauer and Patrick Carey"). If a player is not in PLAYER GRADES, use the name alone. Do not add grades anywhere else in the recap.
+- For the top two or three players in the recap, add their college commitment from COLLEGE COMMITMENTS on first reference, as an appositive: "Junior William Mikan, a Yale commit, scored twice...". Do not mention commitments for anyone else, and never guess a commitment that is not in the list.
 - Use "rally" (rallied, rallies, comeback) only when the winner came back from a deficit of two goals or more. Erasing a one-goal deficit is not a rally: just say who tied it and who scored the go-ahead goal.
 - Goal times in the scoring data are elapsed time within the period (e.g. "3:34" means 3 minutes 34 seconds into the period). When describing how quickly two goals came, calculate the difference between the two times — do not confuse the clock time with the gap between goals. Example: goals at 3:34 and 3:52 are 18 seconds apart, not scored "in the opening 18 seconds."
 - If a player scored 2+ goals, call that out specifically.
@@ -1491,6 +1492,42 @@ async function fetchPlayerGrades(gameData) {
   return grades;
 }
 
+// ── COLLEGE COMMITMENTS (from the 2026-27 College Commitments page) ──
+const COMMITMENTS_URL = 'https://www.legacy.hockey/page/show/9673689-2026-27-college-commitments';
+async function fetchCommitments(gameData) {
+  const out = {}; // game player name -> college, for players in this game with a point or who played in goal
+  const html = await fetchViaProxy(COMMITMENTS_URL);
+  if (!html) return out;
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const norm = s => (s || '').toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
+  const list = [];
+  doc.querySelectorAll('table').forEach(table => {
+    const heads = [...table.querySelectorAll('tr:first-child th, tr:first-child td')].map(c => c.textContent.trim());
+    const ni = heads.indexOf('Name'), si = heads.indexOf('High School'), ci = heads.indexOf('College');
+    if (ni < 0 || si < 0 || ci < 0) return;
+    [...table.querySelectorAll('tr')].slice(1).forEach(row => {
+      const c = [...row.querySelectorAll('td')].map(td => td.textContent.trim().replace(/\s+/g, ' '));
+      if (c[ni] && c[ci]) list.push({ name: c[ni], school: c[si], college: c[ci].replace(/^Univ\.? of /i, '').replace(/^University of /i, '') });
+    });
+  });
+  const sameSchool = (school, team) => { const a = norm(school), b = norm(team); return a && b && (b.startsWith(a) || a.startsWith(b)); };
+  const sameName = (a, b) => {
+    const x = norm(a).split(' '), y = norm(b).split(' ');
+    if (x[x.length - 1] !== y[y.length - 1]) return false;
+    return x[0].startsWith(y[0]) || y[0].startsWith(x[0]);
+  };
+  ['away', 'home'].forEach(side => {
+    const team = side === 'away' ? gameData.awayTeam : gameData.homeTeam;
+    const players = gameData.skaters[side].filter(p => p.pts > 0 || p.g > 0)
+      .concat(gameData.goalies[side].filter(p => p.min && !/^0?0:00$/.test(p.min)));
+    players.forEach(p => {
+      const hit = list.find(e => sameSchool(e.school, team) && sameName(e.name, p.name));
+      if (hit) out[p.name] = hit.college;
+    });
+  });
+  return out;
+}
+
 function formatGameData(g, enrichment) {
   const L = [];
   L.push(`GAME: ${g.awayTeam} at ${g.homeTeam}`);
@@ -1628,6 +1665,13 @@ function formatGameData(g, enrichment) {
     Object.entries(enrichment.grades).forEach(([name, word]) => L.push(`  ${name}: ${word}`));
   }
 
+  // Enrichment: college commitments
+  if (enrichment?.commitments && Object.keys(enrichment.commitments).length) {
+    L.push('');
+    L.push('COLLEGE COMMITMENTS (only for the top two or three players in the recap, on first reference: "Junior William Mikan, a Yale commit, scored twice..."):');
+    Object.entries(enrichment.commitments).forEach(([name, college]) => L.push(`  ${name}: ${college}`));
+  }
+
   // Enrichment: class/position season leaderboards
   if (enrichment?.classLeaderNotes?.length) {
     L.push('');
@@ -1721,7 +1765,7 @@ async function generateRecap() {
     // Fetch enrichment data in parallel
     setLoading(true, 'Fetching records, rankings & leaderboard data...');
     const teamNames = [gd.awayTeam, gd.homeTeam];
-    const [records, rankings, leaderboardNotes, nicknames, sectionSeeds, classLeaderNotes, stateLeaderNotes, grades] = await Promise.all([
+    const [records, rankings, leaderboardNotes, nicknames, sectionSeeds, classLeaderNotes, stateLeaderNotes, grades, commitments] = await Promise.all([
       fetchTeamRecords(gd),
       fetchStateRankings(teamNames),
       fetchLeaderboardContext(gd),
@@ -1729,9 +1773,10 @@ async function generateRecap() {
       fetchSectionSeeds(gd.location, teamNames),
       fetchClassLeaderboards(gd),
       fetchStateLeaders(gd),
-      fetchPlayerGrades(gd).catch(() => ({}))
+      fetchPlayerGrades(gd).catch(() => ({})),
+      fetchCommitments(gd).catch(() => ({}))
     ]);
-    const enrichment = { records, rankings, leaderboardNotes, nicknames, sectionSeeds, classLeaderNotes, stateLeaderNotes, grades };
+    const enrichment = { records, rankings, leaderboardNotes, nicknames, sectionSeeds, classLeaderNotes, stateLeaderNotes, grades, commitments };
 
     const text = formatGameData(gd, enrichment);
     lastData = text;
