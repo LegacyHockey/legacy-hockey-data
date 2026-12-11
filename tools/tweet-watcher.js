@@ -61,7 +61,13 @@
     }).filter(Boolean);
   }
 
-  // Live-scored games: period = last period column with any shots or goals.
+  // Live-scored games. The box score has no game clock, so:
+  //  - period = last period with any shots, goals or penalties
+  //  - early / mid / late = the later of (a) the time of the last goal or penalty in that period and
+  //    (b) how many shots have been taken in it (about 20 combined in a typical 17-minute period)
+  //  - right after a new period starts (no goals/penalties yet, fewer than 4 shots): "end" of the previous one
+  const PERIOD_SECS = 17 * 60;
+  const stage = f => (f < 1 / 3 ? 'early' : f < 2 / 3 ? 'mid' : 'late');
   async function readBox(id) {
     const d = parse(await get(`/game/show/${id}`));
     const tables = [...d.querySelectorAll('table.line_score_v2')];
@@ -75,7 +81,37 @@
       const any = [...shots.rows].slice(1).some(r => (parseInt(r.cells[i] && r.cells[i].textContent, 10) || 0) > 0);
       if (any) period = i;
     }
-    return { live: true, period };
+    const shotsIn = i => i < hdr.length && hdr[i] !== 'T'
+      ? [...shots.rows].slice(1).reduce((n, r) => n + (parseInt(r.cells[i] && r.cells[i].textContent, 10) || 0), 0) : 0;
+    // goals and penalties, each with its period and time (from the Scoring and Penalty Summary lists)
+    const events = [];
+    d.querySelectorAll('ul.scoring_summary').forEach(ul => {
+      let p = 0;
+      [...ul.children].forEach(li => {
+        if (li.classList.contains('interval_row')) {
+          const t = (li.querySelector('span') || li).textContent.trim().toUpperCase();
+          p = /^1/.test(t) ? 1 : /^2/.test(t) ? 2 : /^3/.test(t) ? 3 : /OT|OVER/.test(t) ? 4 : p;
+          return;
+        }
+        const c = li.querySelector('.game_clock');
+        const m = c && c.textContent.trim().match(/^(\d{1,2}):(\d{2})$/);
+        if (p && m) events.push({ p, s: +m[1] * 60 + +m[2] });
+      });
+    });
+    events.forEach(e => { if (e.p > period) period = e.p; });
+    let label = '';
+    if (period >= 4) label = ORD[period];                      // overtime: just "OT"
+    else if (period > 0) {
+      const ev = events.filter(e => e.p === period);
+      const sh = shotsIn(period);
+      if (period > 1 && !ev.length && sh < 4) label = `end ${ORD[period - 1]}`;
+      else {
+        const byEvent = ev.length ? Math.max(...ev.map(e => e.s)) / PERIOD_SECS : 0;
+        const byShots = Math.min(sh / 20, 0.99);
+        label = `${stage(Math.max(byEvent, byShots))} ${ORD[period]}`;
+      }
+    }
+    return { live: true, period, label };
   }
 
   // Quick Score Comment (admin page, needs your sign-in)
@@ -188,7 +224,7 @@
         let label = '';
         if (box.live) {
           // queue "end Nth" once period N+1 shows up
-          label = box.period > 1 ? `end ${ORD[box.period - 1]}` : (box.period === 1 ? 'mid 1st' : '');
+          label = box.label || '';
         } else {
           label = labelFromComment(qs.comment);
         }
