@@ -163,6 +163,8 @@
   .msg.loading { display: flex; align-items: center; gap: 10px; background: #e8eef8; color: var(--navy); border: 1px solid #c0cce0; }
   .msg.error { display: block; background: #fdf0f0; color: var(--red); border: 1px solid #f0c0c0; }
   .msg.success { display: block; background: #f0fdf0; color: #2a6a2a; border: 1px solid #a0d0a0; }
+  .venue-check { display: none; margin: 0 0 14px; padding: 10px 14px; border-radius: 6px; font-size: 14px; line-height: 1.45; background: #fff8e1; color: #6a4a00; border: 1px solid #f0d27a; }
+  .venue-check a { color: inherit; font-weight: 600; }
 
   .spinner {
     width: 16px; height: 16px;
@@ -330,6 +332,7 @@
           </div>
         </div>
         <div class="divider"></div>
+        <div class="venue-check" id="venueCheck"></div>
         <div class="section-label">Draft Recap — Review and edit before publishing</div>
         <textarea class="recap-output" id="recapOutput" oninput="updateWordCount()"></textarea>
         <div class="word-count" id="wordCount"></div>
@@ -965,6 +968,10 @@ async function fetchTeamNicknames(gameData) {
         if (cells.length >= 2 && cells[0]?.textContent?.trim() === 'Nickname:' && nick && nick !== 'N/A') {
           nicknames[team.name] = nick;
         }
+        // Home Arena row in the same Team Information table, used by the venue check
+        if (cells.length >= 2 && /^Home Arena/i.test(cells[0]?.textContent?.trim() || '') && nick) {
+          (gameData.homeArenas = gameData.homeArenas || {})[team.name] = nick.replace(/\s+/g, ' ');
+        }
       });
       if (!nicknames[team.name] && TEAM_NICKNAMES[team.name]) nicknames[team.name] = TEAM_NICKNAMES[team.name];
     } catch(e) { console.warn('fetchTeamNicknames failed for', team.name, e.message); }
@@ -1532,6 +1539,92 @@ async function fetchCommitments(gameData) {
   return out;
 }
 
+// ── VENUE CHECK ──
+// Scorers sometimes overwrite the venue in Score Live's Venue field ("ACC" for
+// "Andover Community Center, Andover"). Compare the game's venue with the Home Arena rows
+// on both teams' pages. If it looks like an overwrite of one of those rinks, flag it and use
+// the standard name in the recap. If it's a different rink, only warn (games do get moved).
+const VENUE_STOP = new Set(['arena','ice','center','centre','sports','sport','community','the','rink','civic','memorial','event','and','of','at','complex','area','garden','gardens','west','east','north','south','main','recreation','rec','hockey']);
+const venueNorm = s => String(s || '').replace(/\s+/g, ' ').trim();
+const venueName = s => venueNorm(s).split(',')[0].trim();
+const venueTokens = s => venueName(s).toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(' ').filter(w => w && !VENUE_STOP.has(w));
+const venueInitials = s => venueName(s).split(/\s+/).filter(w => /^[A-Za-z]/.test(w)).map(w => w[0].toLowerCase()).join('');
+
+// "Rukavina Arena, Silver Bay and Sonju Arena, Two Harbors" -> two rinks.
+// Only split on " and " that comes after a comma, so "First Bank and Trust Ice Arena, Princeton" stays whole.
+function splitHomeArenas(text) {
+  const out = [];
+  let rest = venueNorm(text);
+  while (rest) {
+    const firstComma = rest.indexOf(',');
+    const re = / and /g; let m, cut = -1;
+    while ((m = re.exec(rest))) {
+      if (firstComma >= 0 && m.index > firstComma && rest.indexOf(',', m.index) > m.index) { cut = m.index; break; }
+    }
+    if (cut < 0) { out.push(rest); break; }
+    out.push(rest.slice(0, cut).trim());
+    rest = rest.slice(cut + 5).trim();
+  }
+  return out.filter(Boolean);
+}
+
+function looksLikeSameRink(entered, standard) {
+  const e = venueName(entered).toLowerCase(), sName = venueName(standard).toLowerCase();
+  if (!e) return false;
+  // If the entered venue names a city, it must be the standard rink's city
+  // (keeps "Essentia Heritage Sports Center, Duluth" from matching "Essentia Health Sports Center, Brainerd").
+  const sCity = (venueNorm(standard).split(',')[1] || '').trim().toLowerCase();
+  if (venueNorm(entered).includes(',') && sCity && !venueNorm(entered).toLowerCase().includes(sCity)) return false;
+  if (sName.includes(e) || e.includes(sName)) return true;                  // "Civic Arena" in "Sauk Centre Civic Arena"
+  const eCompact = e.replace(/[^a-z]/g, '');
+  if (eCompact.length >= 2 && eCompact.length <= 5 && /^[a-z]+$/.test(e.replace(/\s/g, '')) &&
+      venueInitials(standard).startsWith(eCompact)) return true;             // "ACC", "acc"
+  const et = venueTokens(entered), st = venueTokens(standard);
+  if (et.some(w => st.includes(w))) return true;                             // "Cottage Grove West Rink"
+  const sInit = venueInitials(standard);
+  return et.some(w => w.length >= 2 && w.length <= 4 && sInit.startsWith(w));  // "SLP Rec Center"
+}
+
+function checkVenue(g) {
+  const loc = venueNorm(g.location);
+  const isTournament = loc.includes('|');
+  const entered = isTournament ? venueNorm(loc.split('|').pop()) : loc;
+  const arenaText = g.homeArenas || {};
+  const candidates = [];
+  [g.homeTeam, g.awayTeam].forEach(t => { if (arenaText[t]) splitHomeArenas(arenaText[t]).forEach(a => candidates.push({ team: t, arena: a })); });
+  const gameId = ((g.url || '').match(/game\/show\/(\d+)/) || [])[1] || null;
+  const editUrl = gameId ? `https://www.legacy.hockey/game/edit/${gameId}` : null;
+  const odd = [];
+  if (!entered.includes(',')) odd.push('no city');
+  if (/,\s*(MN|Minn\.?)\s*(,|$)|USA\b/i.test(entered)) odd.push('extra state/address text');
+  if (/,\s*ND\.?\s*$|,\s*WI\s*$/i.test(entered)) odd.push('state abbreviation style');
+  if (/\(rink/i.test(entered)) odd.push('rink number added');
+  if (!entered) return { status: 'unknown', entered, editUrl };
+  if (candidates.some(c => venueNorm(c.arena).toLowerCase() === entered.toLowerCase())) return { status: 'ok', entered, editUrl };
+  const match = candidates.find(c => looksLikeSameRink(entered, c.arena));
+  if (match) return { status: 'overwrite', entered, suggested: match.arena, team: match.team, editUrl, odd };
+  if (odd.length) return { status: 'odd', entered, editUrl, odd };
+  if (!isTournament && candidates.length) return { status: 'different', entered, editUrl, homeArena: arenaText[g.homeTeam] || candidates[0].arena };
+  return { status: 'ok', entered, editUrl };
+}
+
+function showVenueCheck(v) {
+  const el = document.getElementById('venueCheck');
+  if (!el) return;
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const link = v.editUrl ? ` <a href="${v.editUrl}" target="_blank" rel="noopener">Edit game details</a>` : '';
+  let html = '';
+  if (v.status === 'overwrite') {
+    html = `⚠️ <b>Venue overwrite:</b> this game says “${esc(v.entered)}”. ${esc(v.team)}'s team page lists “${esc(v.suggested)}”, so the recap uses that name. Fix the game's venue:${link}`;
+  } else if (v.status === 'odd') {
+    html = `⚠️ <b>Check the venue:</b> “${esc(v.entered)}” (${esc(v.odd.join(', '))}). It doesn't match either team's Home Arena.${link}`;
+  } else if (v.status === 'different') {
+    html = `ℹ️ <b>Different rink:</b> this game says “${esc(v.entered)}”, but the home team's page lists “${esc(v.homeArena)}”. Fine if the game was moved; otherwise fix it:${link}`;
+  }
+  el.innerHTML = html;
+  el.style.display = html ? 'block' : 'none';
+}
+
 function formatGameData(g, enrichment) {
   const L = [];
   L.push(`GAME: ${g.awayTeam} at ${g.homeTeam}`);
@@ -1782,6 +1875,14 @@ async function generateRecap() {
     ]);
     const enrichment = { records, rankings, leaderboardNotes, nicknames, sectionSeeds, classLeaderNotes, stateLeaderNotes, grades, commitments };
 
+    // Venue check: flag scorer overwrites and use the standard rink name in the recap
+    gd.url = url;
+    const venue = checkVenue(gd);
+    if (venue.status === 'overwrite') {
+      const prefix = gd.location.includes('|') ? gd.location.split('|').slice(0, -1).join('|').trim() + ' | ' : '';
+      gd.location = prefix + venue.suggested;
+    }
+
     const text = formatGameData(gd, enrichment);
     lastData = text;
     setLoading(true, 'Generating recap with AI...');
@@ -1798,6 +1899,7 @@ async function generateRecap() {
     document.getElementById('gameTitle').textContent = `${winner} ${winScore}, ${loser} ${loseScore}  |  ${cleanDate}`;
     document.getElementById('recapOutput').value = recap;
     document.getElementById('gameDataPreview').textContent = text;
+    showVenueCheck(venue);
     document.getElementById('resultSection').classList.add('visible');
     updateWordCount();
   } catch(e) { setLoading(false); showError(e.message || 'Something went wrong.'); }
