@@ -1,0 +1,48 @@
+{
+  "game": 45926233,
+  "date": "2026-12-19",
+  "matchup": "Moorhead at Minnetonka",
+  "source": "MNHockey.TV highlights package df6f995d-5015-49d3-9ad5-b99052b770c5 (single goal pulled for a tweet; checked against in-clip scoreboard: 3:57 left in 3rd, 2-1 before goal)",
+  "goals": [
+    {
+      "period": "2nd",
+      "time": "16:21",
+      "team": "Minnetonka",
+      "scorer": "Roueche",
+      "clip": null,
+      "label": "2nd 16:21 — Roueche (Minnetonka)"
+    },
+    {
+      "period": "3rd",
+      "time": "0:19",
+      "team": "Moorhead",
+      "scorer": "Wanner",
+      "clip": null,
+      "label": "3rd 0:19 — Wanner (Moorhead)"
+    },
+    {
+      "period": "3rd",
+      "time": "2:38",
+      "team": "Minnetonka",
+      "scorer": "Nash",
+      "clip": null,
+      "label": "3rd 2:38 — Nash (Minnetonka)"
+    },
+    {
+      "period": "3rd",
+      "time": "13:03",
+      "team": "Minnetonka",
+      "scorer": "Liam Schultz",
+      "clip": "b5665b48-de2d-4e67-bf1e-4d476842597a",
+      "label": "3rd 13:03 — Liam Schultz (Minnetonka)"
+    },
+    {
+      "period": "3rd",
+      "time": "16:34",
+      "team": "Minnetonka",
+      "scorer": "Eliott Schultz",
+      "clip": null,
+      "label": "3rd 16:34 — Eliott Schultz (Minnetonka)"
+    }
+  ]
+}

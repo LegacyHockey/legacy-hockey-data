@@ -353,8 +353,17 @@
   const UUIDRE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
   const cleanName = s => String(s || '').replace(/\s*\(.*?\)\s*/g, ' ').trim();   // "Braylen Maciej (2nd goal)" -> name only
 
+  // past games added by hand ("+ past game"), kept for two days: id -> { id, added, away, home }
+  const XKEY = 'lhw_extra_games';
+  const extraGames = JSON.parse(localStorage.getItem(XKEY) || '{}');
+  Object.keys(extraGames).forEach(id => { if (Date.now() - extraGames[id].added > 2 * 864e5) delete extraGames[id]; });
+  const saveExtra = () => localStorage.setItem(XKEY, JSON.stringify(extraGames));
+  saveExtra();
+
   async function goalTick() {
-    await Promise.all(Object.values(games).map(async g => {
+    const list = Object.values(games).concat(Object.values(extraGames).filter(x => !games[x.id])
+      .map(x => Object.assign(x, { order: -1, past: true })));
+    await Promise.all(list.map(async g => {
       if (noFile[g.id] && Date.now() - noFile[g.id] < 5 * 60e3) return;
       let j;
       try {
@@ -364,6 +373,11 @@
         j = await r.json();
       } catch (e) { return; }
       delete noFile[g.id];
+      if (g.past) {   // a past game isn't on today's page, so take the teams from the clip file
+        const [aw, hm] = String(j.matchup || '').split(' at ');
+        if (hm) { g.away = aw.trim(); g.home = hm.trim(); }
+        if (!(j.goals || []).some(x => UUIDRE.test(String(x.clip || '')))) g.noClips = true;
+      }
       const homeTeam = (String(j.matchup || '').split(' at ')[1] || g.home).trim().toLowerCase();
       let a = 0, h = 0;
       (j.goals || []).forEach((x, idx) => {
@@ -447,7 +461,8 @@
     vbox.innerHTML =
       `<div title="Drag to move · double-click to collapse" style="cursor:move;background:#0b2a4a;color:#fff;padding:6px 10px;display:flex;justify-content:space-between;align-items:center">
          <b>${VIDEO_ICON} Goal videos (${gl.length})</b>
-         <span><a href="#" data-act="refresh" style="color:#fff">↻</a>&nbsp;<a href="#" data-act="hidev" style="color:#fff">✕</a></span></div>` +
+         <span><a href="#" data-act="addpast" style="color:#fff;font-size:11px" title="Pull up goal clips from an earlier game">+ past game</a>&nbsp;
+           <a href="#" data-act="refresh" style="color:#fff">↻</a>&nbsp;<a href="#" data-act="hidev" style="color:#fff">✕</a></span></div>` +
       (gl.length ? '' : '<div style="padding:8px 10px;color:#777">No goal clips waiting. New MNHockey.TV clips show up here a few minutes after the goal.</div>') +
       gl.map(x => `<div style="padding:8px 10px;border-bottom:1px solid #ddd">
           <textarea data-cid="${x.cid}" rows="3" style="width:100%;box-sizing:border-box;font:inherit;border:1px solid #ccc;border-radius:4px;padding:4px">${esc(x.text)}</textarea>
@@ -474,6 +489,19 @@
       const g = games[id];
       const v = prompt(`Tweet ${g.away} @ ${g.home} now. Period (e.g. mid 2nd):`, g.label || '');
       if (v && v.trim()) { manual[id] = v.trim(); tick(); }
+    }
+    if (a.dataset.act === 'addpast') {
+      const v = prompt('Past game: paste its Legacy.Hockey game page link or game ID');
+      const m = String(v || '').match(/(\d{6,})/);
+      if (m) {
+        extraGames[m[1]] = { id: m[1], added: Date.now(), away: '', home: '' };
+        delete noFile[m[1]]; saveExtra();
+        toast('Looking for goal clips…');
+        goalTick().then(() => {
+          const x = extraGames[m[1]];
+          if (noFile[m[1]] || (x && x.noClips)) { toast('No goal clips on file for that game yet.'); delete extraGames[m[1]]; saveExtra(); }
+        });
+      }
     }
     if (a.dataset.act === 'approve') approveGoal(a.dataset.cid);
     if (a.dataset.act === 'skipgoal') { goalSeen[a.dataset.cid] = 'skipped'; saveGoals(); delete goals[a.dataset.cid]; render(); }
