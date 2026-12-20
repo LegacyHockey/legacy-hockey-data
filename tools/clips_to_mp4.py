@@ -4,8 +4,8 @@ Run by .github/workflows/goal-clip-mp4.yml on GitHub's servers."""
 import glob, json, os, re, subprocess, sys
 
 def fix_audio_offset(dest):
-    """Some LiveBarn clips carry audio stamped ~40 s after the video, which makes a
-    40 s clip play as 1:20 with a frozen frame on X. Re-base the audio to the video."""
+    """Some LiveBarn clips have the audio and video stamped 30-40 s apart, so a 40 s clip
+    plays as 1:20 on X with a frozen frame or silence. Line both tracks up at zero."""
     p = subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'stream=codec_type,start_time',
                         '-of', 'csv=p=0', dest], capture_output=True, text=True).stdout
     starts = {}
@@ -15,15 +15,21 @@ def fix_audio_offset(dest):
         except ValueError: pass
     if 'audio' not in starts or abs(starts['audio'] - starts.get('video', 0)) < 1:
         return
-    tmp = dest + '.tmp.mp4'
-    r = subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', dest, '-map', '0:v:0', '-map', '0:a:0',
-                        '-c:v', 'copy', '-af', 'asetpts=PTS-STARTPTS+0.1/TB', '-c:a', 'aac', '-b:a', '128k',
-                        '-shortest', '-movflags', '+faststart', tmp])
-    if r.returncode == 0 and os.path.getsize(tmp) > 10000:
+    v, a, tmp = dest + '.v.mp4', dest + '.a.m4a', dest + '.tmp.mp4'
+    steps = [
+        ['ffmpeg', '-v', 'error', '-y', '-i', dest, '-map', '0:v:0', '-c', 'copy', v],
+        ['ffmpeg', '-v', 'error', '-y', '-i', dest, '-map', '0:a:0', '-af', 'asetpts=PTS-STARTPTS',
+         '-c:a', 'aac', '-b:a', '128k', a],
+        ['ffmpeg', '-v', 'error', '-y', '-i', v, '-i', a, '-map', '0:v', '-map', '1:a', '-c', 'copy',
+         '-movflags', '+faststart', tmp],
+    ]
+    ok = all(subprocess.run(c).returncode == 0 for c in steps) and os.path.getsize(tmp) > 10000
+    if ok:
         os.replace(tmp, dest)
-        print('re-based audio', dest)
-    elif os.path.exists(tmp):
-        os.remove(tmp)
+        print('lined up audio and video', dest)
+    for f in (v, a, tmp):
+        if os.path.exists(f):
+            os.remove(f)
 
 
 OUT = 'highlights/clips'
