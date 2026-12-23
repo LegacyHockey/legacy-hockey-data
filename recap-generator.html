@@ -881,7 +881,7 @@ async function fetchTeamRecords(gameData) {
         const teamLower = team.name.toLowerCase();
         doc.querySelectorAll('table tbody tr').forEach(row => {
           const cells = row.querySelectorAll('td');
-          if (cells.length < 10) return;
+          if (cells.length < 8) return;
           const rowName = cells[0]?.textContent?.trim().toLowerCase();
           // Overall W-L-T is the last record-shaped cell (column count changes when Override appears)
           const record = [...cells].map(c => c.textContent.trim()).reverse().find(t => /^\d+-\d+-\d+$/.test(t));
